@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "product": "CrossPoint Xteink X3 SD-card installer",
+  "description": "SD-card installer image for Xteink X3 (ESP32-C3). Drop the produced update.bin at the root of a FAT32 card. The OEM bootloader (stock firmware, or any CrossPoint/CrossInk build that ships the SD-update path) flashes it into the next OTA slot, so this works both as an upgrade from an older CrossPoint and as a switch away from stock/other firmware.",
+  "device": {
+    "name": "Xteink X3",
+    "also_known_as": ["Xteink X3", "X3"],
+    "mcu": "ESP32-C3",
+    "esp_image_chip_id": 5,
+    "requires_usb_unlocked": false,
+    "partition_layout": "crosspoint",
+    "partition_table": {
+      "nvs": {"offset": "0x9000", "size": "0x5000"},
+      "otadata": {"offset": "0xe000", "size": "0x2000"},
+      "app0": {"offset": "0x10000", "size": "0x640000"},
+      "app1": {"offset": "0x650000", "size": "0x640000"},
+      "spiffs": {"offset": "0xc90000", "size": "0x360000"},
+      "coredump": {"offset": "0xff0000", "size": "0x10000"}
+    },
+    "max_app_image_bytes": 6553600,
+    "sd_update_filename": "update.bin",
+    "sd_update_path": "/update.bin"
+  },
+  "firmware": {
+    "name": "CrossPoint",
+    "version": "2.1.0rc",
+    "channel": "release-candidate",
+    "upstream_repo": "crosspoint-reader/crosspoint-reader",
+    "upstream_tag": "2.1.0rc",
+    "upstream_release_published": "2026-11-25T21:16:54Z",
+    "upstream_asset": "crosspoint-2.1.0rc-x3-x4.bin",
+    "upstream_asset_url": "https://github.com/crosspoint-reader/crosspoint-reader/releases/download/2.1.0rc/crosspoint-2.1.0rc-x3-x4.bin",
+    "upstream_asset_bytes": 5691680,
+    "upstream_asset_sha256": "0aa8b11a8590f41b704a8c2bc9eee3fe081ebcb7482b3904aa54e777b110cf30",
+    "builds": "x3-x4 (single image for Xteink X3 and X4, ESP32-C3)",
+    "license": "MIT (original CrossPoint code); combined firmware executable is GPLv3 (wolfSSL). See upstream LICENSE and licenses/."
+  },
+  "output": {
+    "basename": "crosspoint-2.1.0rc-x3-sd-installer"
+  }
+}
