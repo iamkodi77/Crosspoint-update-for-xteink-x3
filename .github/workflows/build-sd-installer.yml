@@ -1,0 +1,93 @@
+name: Build X3 SD installer
+
+# Builds the CrossPoint X3 SD-card installer (update.bin) from the pinned
+# upstream release asset, verifies it against the pinned SHA-256 and against the
+# device-side ESP32 image checks, then publishes the result as a release asset
+# on this repository. Everything the device needs is a byte-exact copy of the
+# upstream image, so the job fails closed if anything does not line up.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish the installer under (e.g. 2.1.0rc-x3-sd)"
+        required: true
+        default: "2.1.0rc-x3-sd"
+      publish_release:
+        description: "Publish the built artifacts as assets on that release"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "manifest.json"
+      - "tools/**"
+      - "tests/**"
+      - ".github/workflows/build-sd-installer.yml"
+  pull_request:
+    paths:
+      - "manifest.json"
+      - "tools/**"
+      - "tests/**"
+      - ".github/workflows/build-sd-installer.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Validate + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test deps
+        run: python -m pip install --upgrade pip pytest
+
+      - name: Run validator tests
+        run: python -m pytest tests -q
+
+      - name: Build installer from the pinned upstream release
+        run: python tools/build_sd_installer.py --outdir dist
+
+      - name: Show results
+        run: |
+          ls -l dist
+          cat dist/SHA256SUMS
+          cat dist/build-info.json
+
+      - name: Verify the shipped payload once more
+        run: |
+          python tools/build_sd_installer.py --input dist/update.bin --print-info
+          # The SD payload must be bit-identical to the named copy in the bundle.
+          cmp dist/update.bin dist/crosspoint-2.1.0rc-x3-sd-installer.bin
+          sha256sum -c dist/SHA256SUMS --ignore-missing
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crosspoint-2.1.0rc-x3-sd-installer
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish release assets
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+                 --title "CrossPoint 2.1.0rc - Xteink X3 SD installer" \
+                 --notes "SD-card installer (update.bin) for CrossPoint 2.1.0rc on the Xteink X3. Copy update.bin to the root of a FAT32 card, insert it, then hold Power + top-left (Up) to boot. Verified against the upstream CrossPoint 2.1.0rc X3/X4 release image."
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/update.bin \
+            dist/crosspoint-2.1.0rc-x3-sd-installer.bin \
+            dist/crosspoint-2.1.0rc-x3-sd-installer.zip \
+            dist/SHA256SUMS \
+            dist/build-info.json \
+            dist/README.txt
